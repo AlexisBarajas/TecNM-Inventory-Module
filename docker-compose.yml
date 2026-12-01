@@ -1,0 +1,50 @@
+services:
+  db:
+    build: ./database
+    image: modulo-inventario-postgres:17
+    restart: unless-stopped
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/inventario.conf", "-c", "password_encryption=scram-sha-256"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-inventario}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cambia_esta_clave_db}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-cambia_esta_clave_app}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+      AUXILIARY_PASSWORD: ${AUXILIARY_PASSWORD:-Auxiliar123!}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - postgres_tablespaces:/var/lib/postgresql/tablespaces
+      - ./inventario.dump:/seed/inventario.dump:ro
+      - ./database/01-restore.sh:/docker-entrypoint-initdb.d/01-restore.sh:ro
+      - ./database/02-inventory-extension.sql:/docker-entrypoint-initdb.d/02-inventory-extension.sql:ro
+      - ./database/03-configure-roles.sh:/docker-entrypoint-initdb.d/03-configure-roles.sh:ro
+      - ./database/inventario.conf:/etc/postgresql/inventario.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-inventario}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  server:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://inventario_app:${APP_DB_PASSWORD:-cambia_esta_clave_app}@db:5432/${POSTGRES_DB:-inventario}
+      JWT_SECRET: ${JWT_SECRET:-cambia_esto_por_un_secreto_aleatorio_largo}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@inventario.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+      AUXILIARY_EMAIL: ${AUXILIARY_EMAIL:-auxiliar@inventario.local}
+      AUXILIARY_PASSWORD: ${AUXILIARY_PASSWORD:-Auxiliar123!}
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+  client:
+    build: ./client
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:80"
+    depends_on:
+      - server
+volumes:
+  postgres_data:
+  postgres_tablespaces:
