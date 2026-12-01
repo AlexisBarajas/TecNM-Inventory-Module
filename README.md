@@ -4,13 +4,20 @@ Sistema web para operar el inventario PostgreSQL entregado, con auditoría de ca
 
 ## Puesta en marcha
 
-Requiere Docker Desktop con el motor Linux activo. Desde esta carpeta ejecuta:
+Requiere Docker Desktop con el motor Linux activo; no hace falta instalar Node.js ni PostgreSQL en Windows porque Docker construye los servicios. Abre **PowerShell** en la carpeta del proyecto y ejecuta:
 
-```sh
-docker compose up --build
+```powershell
+cd "C:\Users\alexi\OneDrive\Desktop\InventarioModulo"
+Copy-Item .env.example .env   # solo la primera vez; opcional para demo local
+docker compose up --build -d
+docker compose ps
 ```
 
-Abre [http://localhost:8080](http://localhost:8080). La primera inicialización restaura `inventario.dump` en PostgreSQL y aplica `database/02-inventory-extension.sql`. El volcado original queda como fuente de verdad; la extensión agrega auditoría y capacidades auxiliares sin reemplazar las tablas originales. La carga de `inventario.xlsx` es opcional y no se importa automáticamente para evitar duplicar filas ya presentes en el dump.
+Abre [http://localhost:8080](http://localhost:8080). En el primer inicio, PostgreSQL restaura `inventario.dump`, crea el tablespace y aplica las extensiones de `database/`. La restauración puede tardar un poco; para ver el progreso ejecuta `docker compose logs -f db server`. El volcado original queda como fuente de verdad; la carga de `inventario.xlsx` no es automática para evitar duplicar filas ya presentes.
+
+Si `docker compose up` muestra `permission denied` o no encuentra `dockerDesktopLinuxEngine`, inicia Docker Desktop y espera a que indique que el motor está ejecutándose; después vuelve a intentar desde PowerShell. Para comprobar que Compose lee correctamente los archivos, ejecuta `docker compose config`. Si el puerto 8080 está ocupado, cambia `PORT=8081` en `.env` y abre `http://localhost:8081`.
+
+Para detener la web sin borrar la base usa `docker compose down`; para arrancarla de nuevo basta `docker compose up -d`. **No uses `docker compose down -v`** salvo que quieras eliminar la base local completa y restaurarla desde cero.
 
 Accesos de demostración local (cámbialos antes de exponer el servicio): `admin@inventario.local` / `Admin123!` y `auxiliar@inventario.local` / `Auxiliar123!`. La autenticación de la aplicación se administra con usuarios propios; PostgreSQL usa una cuenta de servicio y roles SQL segregados `ADMINISTRADOR` y `AUXILIAR`.
 

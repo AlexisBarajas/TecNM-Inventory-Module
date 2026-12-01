@@ -1,0 +1,7 @@
+Copy-Item .env.example .env   # solo la primera vez
+docker compose config
+docker compose up --build -d
+docker compose ps
+
+auxiliar@inventario.local
+admin@inventario.local
