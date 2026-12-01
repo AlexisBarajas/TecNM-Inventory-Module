@@ -83,7 +83,9 @@ app.delete('/api/inventory/:table/:id',asyncRoute(async(req,res)=>{
   const out=await pool.query(`DELETE FROM ${ident(table.table_schema)}.${ident(table.table_name)} WHERE ${ident(key)}=$1 RETURNING *`,[req.params.id]);if(!out.rowCount)return res.status(404).json({error:'Registro no encontrado.'});await log(req.user.email,'DELETE',table.table_name,req.params.id,out.rows[0],null);publish({accion:'DELETE',tabla:table.table_name,id:req.params.id});res.json({deleted:true});
 }));
 app.get('/api/admin/audit',admin,asyncRoute(async(req,res)=>{
-  const q=String(req.query.q||'').slice(0,100);const r=await pool.query(`SELECT id,fecha,usuario,accion,tabla,registro_id,datos_anteriores,datos_nuevos FROM public.log_sistema WHERE ($1='' OR usuario ILIKE '%'||$1||'%' OR tabla ILIKE '%'||$1||'%' OR accion ILIKE '%'||$1||'%') ORDER BY fecha DESC LIMIT 300`,[q]);res.json(r.rows);
+  const q=String(req.query.q||'').slice(0,100),after=String(req.query.after_id||'0'),limit=Math.min(100,Math.max(1,Number(req.query.limit)||50));
+  if(!/^\d+$/.test(after))return res.status(400).json({error:'El cursor de bitácora no es válido.'});
+  const r=await pool.query(`SELECT id,fecha,usuario,accion,tabla,registro_id,datos_anteriores,datos_nuevos FROM public.log_sistema WHERE ($1='' OR usuario ILIKE '%'||$1||'%' OR tabla ILIKE '%'||$1||'%' OR accion ILIKE '%'||$1||'%') AND id>$2::bigint ORDER BY id DESC LIMIT $3`,[q,after,limit]);res.json(r.rows);
 }));
 app.get('/api/admin/monitor',admin,asyncRoute(async(req,res)=>{
   const target=String(req.query.table||'');const r=await pool.query(`SELECT schemaname,relname AS tabla,pg_size_pretty(pg_relation_size(relid)) AS datos,pg_size_pretty(pg_total_relation_size(relid)) AS total,pg_total_relation_size(relid)::bigint AS bytes,n_live_tup::bigint AS registros,pg_size_pretty(pg_indexes_size(relid)) AS indices FROM pg_stat_user_tables WHERE ($1='' OR schemaname||'.'||relname=$1 OR relname=$1) ORDER BY pg_total_relation_size(relid) DESC`,[target]);
