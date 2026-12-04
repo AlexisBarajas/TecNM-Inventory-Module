@@ -90,8 +90,18 @@ app.get('/api/inventory',asyncRoute(async(req,res)=>{
   const table=await findTable(String(req.query.table||'')); const cols=await columnsFor(table);
   const page=Math.max(1,Number(req.query.page)||1), limit=Math.min(100,Math.max(1,Number(req.query.limit)||50));
   const searchable=cols.filter(c=>['character varying','text','character','integer','bigint','numeric'].includes(c.data_type));
-  const q=String(req.query.q||'').slice(0,120); const vals=[];let where='';
-  if(q&&searchable.length){vals.push(`%${q}%`);where=' WHERE '+searchable.map(c=>`CAST(${ident(c.column_name)} AS text) ILIKE $1`).join(' OR ');}
+  const q=String(req.query.q||'').slice(0,120),rawFilters=String(req.query.filters||'[]');let filters;
+  try{filters=z.array(z.object({column:z.string().min(1),operator:z.enum(['equals','contains','starts']),value:z.string().max(200)})).max(5).parse(JSON.parse(rawFilters));}
+  catch{return res.status(400).json({error:'Los filtros de búsqueda no son válidos.'});}
+  const vals=[],conditions=[];
+  if(q&&searchable.length){vals.push(`%${q}%`);const p=`$${vals.length}`;conditions.push(`(${searchable.map(c=>`CAST(${ident(c.column_name)} AS text) ILIKE ${p}`).join(' OR ')})`);}
+  for(const filter of filters){
+    if(!filter.value.trim())continue;
+    const column=cols.find(c=>c.column_name===filter.column);if(!column)return res.status(400).json({error:'Una columna de filtro no pertenece a esta tabla.'});
+    vals.push(filter.operator==='contains'?`%${filter.value}%`:filter.operator==='starts'?`${filter.value}%`:filter.value);const p=`$${vals.length}`;
+    conditions.push(filter.operator==='equals'?`${ident(column.column_name)} = ${p}`:`CAST(${ident(column.column_name)} AS text) ILIKE ${p}`);
+  }
+  const where=conditions.length?` WHERE ${conditions.join(' AND ')}`:'';
   const count=await pool.query(`SELECT count(*)::int n FROM ${ident(table.table_schema)}.${ident(table.table_name)}${where}`,vals);
   const rows=await pool.query(`SELECT * FROM ${ident(table.table_schema)}.${ident(table.table_name)}${where} LIMIT ${limit} OFFSET ${(page-1)*limit}`,vals);
   await log(req.user.email,'SELECT',table.table_name,null,null,{consulta:q||null,pagina:page,filas:rows.rowCount});
@@ -134,9 +144,10 @@ app.delete('/api/inventory/:table/:id',asyncRoute(async(req,res)=>{
   const out=await pool.query(`DELETE FROM ${ident(table.table_schema)}.${ident(table.table_name)} WHERE ${ident(key)}=$1 RETURNING *`,[req.params.id]);if(!out.rowCount)return res.status(404).json({error:'Registro no encontrado.'});await log(req.user.email,'DELETE',table.table_name,req.params.id,out.rows[0],null);publish({accion:'DELETE',tabla:table.table_name,id:req.params.id});res.json({deleted:true});
 }));
 app.get('/api/admin/audit',admin,asyncRoute(async(req,res)=>{
-  const q=String(req.query.q||'').slice(0,100),after=String(req.query.after_id||'0'),limit=Math.min(100,Math.max(1,Number(req.query.limit)||50));
+  const q=String(req.query.q||'').slice(0,100),action=String(req.query.action||'').toUpperCase(),after=String(req.query.after_id||'0'),limit=Math.min(100,Math.max(1,Number(req.query.limit)||50));
   if(!/^\d+$/.test(after))return res.status(400).json({error:'El cursor de bitácora no es válido.'});
-  const r=await pool.query(`SELECT id,fecha,usuario,accion,tabla,registro_id,datos_anteriores,datos_nuevos FROM public.log_sistema WHERE ($1='' OR usuario ILIKE '%'||$1||'%' OR tabla ILIKE '%'||$1||'%' OR accion ILIKE '%'||$1||'%') AND id>$2::bigint ORDER BY id DESC LIMIT $3`,[q,after,limit]);res.json(r.rows);
+  if(action&&!['INSERT','UPDATE','DELETE','SELECT'].includes(action))return res.status(400).json({error:'El tipo de acción no es válido.'});
+  const r=await pool.query(`SELECT id,fecha,usuario,accion,tabla,registro_id,datos_anteriores,datos_nuevos FROM public.log_sistema WHERE ($1='' OR usuario ILIKE '%'||$1||'%' OR tabla ILIKE '%'||$1||'%' OR accion ILIKE '%'||$1||'%') AND ($2='' OR accion=$2) AND id>$3::bigint ORDER BY id DESC LIMIT $4`,[q,action,after,limit]);res.json(r.rows);
 }));
 app.get('/api/admin/changes',admin,asyncRoute(async(_req,res)=>{
   const [items,total]=await Promise.all([
