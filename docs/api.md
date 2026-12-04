@@ -18,7 +18,7 @@ Todas las rutas usan `/api`. Excepto salud y login, requieren token Bearer. Erro
 | POST | `/admin/changes/:id/reject` | administrador | Rechaza; acepta `{reason}` opcional |
 | GET | `/admin/monitor?table=` | administrador | Tamaño, datos, índices y filas estimadas |
 | GET | `/admin/tables` | administrador | Tablas para elegir índices |
-| GET | `/admin/indexes` | administrador | Índices actuales |
+| GET | `/admin/indexes` | administrador | Método, columnas, accesos, filas, tamaño y estado de índices |
 | POST | `/admin/indexes` | administrador | `{table,column}` crea índice B-Tree |
 | GET | `/admin/backup` | administrador | Descarga dump custom PostgreSQL |
 

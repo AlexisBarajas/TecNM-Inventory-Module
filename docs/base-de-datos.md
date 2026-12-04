@@ -18,7 +18,7 @@ La cuenta de servicio `inventario_app` posee los objetos operables para atender 
 
 ## Inspección y tamaños
 
-El panel consulta `pg_stat_user_tables`, `pg_total_relation_size`, `pg_relation_size`, `pg_indexes_size` y `pg_size_pretty`. La vista administrativa filtra por tabla o lista el tamaño total. Los índices visibles provienen de `pg_indexes`; se crean B-Tree adicionales sobre columnas seleccionadas desde el módulo. En `psql`, `EXPLAIN (ANALYZE, BUFFERS) SELECT ...` permite comparar planes y `REINDEX INDEX nombre_indice` reconstruye un índice.
+El panel consulta `pg_stat_user_tables`, `pg_total_relation_size`, `pg_relation_size`, `pg_indexes_size` y `pg_size_pretty`. La vista administrativa filtra por tabla o lista el tamaño total. La pestaña Índices muestra el método de acceso, columnas indexadas, unicidad, estado válido/listo, escaneos (`idx_scan`), filas leídas (`idx_tup_read`), filas recuperadas (`idx_tup_fetch`), bytes y tablespace. Los contadores provienen de `pg_stat_user_indexes` y son acumulados desde el último reinicio de estadísticas; cero escaneos puede significar que aún no hubo uso desde ese reinicio. Se crean B-Tree adicionales sobre columnas seleccionadas desde el módulo. En `psql`, `EXPLAIN (ANALYZE, BUFFERS) SELECT ...` permite comparar planes y `REINDEX INDEX nombre_indice` reconstruye un índice.
 
 La aplicación ofrece un dump descargable generado por `pg_dump -Fc`. La restauración de un dump descargado puede hacerse con `pg_restore -d inventario_nueva archivo.dump`.
 

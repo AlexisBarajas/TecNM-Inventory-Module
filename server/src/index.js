@@ -188,7 +188,20 @@ app.get('/api/admin/monitor',admin,asyncRoute(async(req,res)=>{
   const db=await pool.query(`SELECT pg_size_pretty(pg_database_size(current_database())) AS total,pg_database_size(current_database())::bigint AS bytes`);res.json({database:db.rows[0],tables:r.rows});
 }));
 app.get('/api/admin/tables',admin,asyncRoute(async(_req,res)=>res.json(await whitelist())));
-app.get('/api/admin/indexes',admin,asyncRoute(async(_req,res)=>{const r=await pool.query(`SELECT schemaname,tablename,indexname,indexdef FROM pg_indexes WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY tablename,indexname`);res.json(r.rows);}));
+app.get('/api/admin/indexes',admin,asyncRoute(async(_req,res)=>{
+  const r=await pool.query(`SELECT n.nspname AS schemaname,t.relname AS tablename,x.relname AS indexname,am.amname AS access_method,
+    ARRAY(SELECT pg_get_indexdef(i.indexrelid,k,true) FROM generate_series(1,i.indnkeyatts) AS k) AS columns,
+    i.indisunique AS is_unique,i.indisprimary AS is_primary,i.indisvalid AS is_valid,i.indisready AS is_ready,
+    COALESCE(s.idx_scan,0)::bigint AS scans,COALESCE(s.idx_tup_read,0)::bigint AS tuples_read,
+    COALESCE(s.idx_tup_fetch,0)::bigint AS tuples_fetched,pg_size_pretty(pg_relation_size(x.oid)) AS size,
+    pg_relation_size(x.oid)::bigint AS bytes,CASE WHEN x.reltablespace=0 THEN 'Por defecto' ELSE ts.spcname END AS tablespace
+    FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid JOIN pg_namespace n ON n.oid=t.relnamespace
+    JOIN pg_class x ON x.oid=i.indexrelid JOIN pg_am am ON am.oid=x.relam
+    LEFT JOIN pg_stat_user_indexes s ON s.indexrelid=i.indexrelid LEFT JOIN pg_tablespace ts ON ts.oid=x.reltablespace
+    WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%'
+    ORDER BY pg_relation_size(x.oid) DESC,n.nspname,t.relname,x.relname`);
+  res.json(r.rows);
+}));
 app.post('/api/admin/indexes',admin,asyncRoute(async(req,res)=>{
  const p=z.object({table:z.string().min(1),column:z.string().min(1)}).safeParse(req.body);if(!p.success)return res.status(400).json({error:'Indica tabla y columna.'});
  const t=await findTable(p.data.table),cols=await columnsFor(t);if(!cols.some(c=>c.column_name===p.data.column))return res.status(400).json({error:'La columna no pertenece a la tabla.'});
