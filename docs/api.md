@@ -13,6 +13,9 @@ Todas las rutas usan `/api`. Excepto salud y login, requieren token Bearer. Erro
 | DELETE | `/inventory/:table/:id` | autenticado | Baja por llave `id` o `id_*` |
 | GET | `/events` | autenticado | Stream SSE con evento `change` |
 | GET | `/admin/audit?q=&limit=50&after_id=0` | administrador | Bitácora paginada o solo eventos posteriores al cursor |
+| GET | `/admin/changes` | administrador | Solicitudes pendientes con valores anteriores y propuestos |
+| POST | `/admin/changes/:id/approve` | administrador | Aplica la operación pendiente y la audita |
+| POST | `/admin/changes/:id/reject` | administrador | Rechaza; acepta `{reason}` opcional |
 | GET | `/admin/monitor?table=` | administrador | Tamaño, datos, índices y filas estimadas |
 | GET | `/admin/tables` | administrador | Tablas para elegir índices |
 | GET | `/admin/indexes` | administrador | Índices actuales |
@@ -22,3 +25,5 @@ Todas las rutas usan `/api`. Excepto salud y login, requieren token Bearer. Erro
 La vista de inventario ofrece 25, 50 o 100 filas por página y conserva búsqueda y tabla al avanzar o retroceder. `POST`, `PATCH` y `DELETE` validan las columnas contra el catálogo de PostgreSQL. Las reglas de dominio, nulabilidad, tipos, llaves y checks del esquema restaurado son la validación final del servidor.
 
 La bitácora carga sus 50 eventos más recientes al abrirse. Mientras permanece visible, consulta cada tres segundos con `after_id` y agrega solo los eventos nuevos; el cursor usa el identificador de auditoría para no volver a transferir registros ya mostrados.
+
+Las operaciones `POST`, `PATCH` y `DELETE` de AUXILIAR se guardan en `solicitudes_cambio` y responden `202` con `{pending:true,requestId}`; no modifican el inventario hasta la decisión del administrador. La bandeja recibe avisos por SSE. Si el registro cambió desde que se propuso, el servidor detecta el conflicto y deja la solicitud pendiente para que el administrador la revise.

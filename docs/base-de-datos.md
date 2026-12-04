@@ -6,13 +6,13 @@
 
 ## Extensión del sistema
 
-`database/02-inventory-extension.sql` agrega `public.log_sistema`, índices de bitácora, función y triggers `AFTER INSERT/UPDATE/DELETE` sobre las tablas de usuario presentes, y un canal `inventario_cambios` para notificaciones. El servidor escucha el canal y retransmite eventos SSE.
+`database/02-inventory-extension.sql` agrega `public.log_sistema`, índices de bitácora, función y triggers `AFTER INSERT/UPDATE/DELETE` sobre las tablas de usuario presentes, y un canal `inventario_cambios` para notificaciones. El servidor escucha el canal y retransmite eventos SSE. El API crea de forma idempotente `public.solicitudes_cambio` para guardar las operaciones de AUXILIAR y su decisión administrativa.
 
 PostgreSQL no ofrece triggers por fila para `SELECT`; las consultas de inventario hechas por la API se auditan en el servidor con usuario, tabla, filtro y número de resultados. Los `INSERT`, `UPDATE` y `DELETE` hechos fuera de la API se capturan en base de datos con el rol de sesión.
 
-El rol `ADMINISTRADOR` tiene privilegios completos sobre el esquema público y `AUXILIAR` permisos de lectura, inserción, actualización y eliminación. Para revisar permisos en `psql`: `\dp`, `SELECT has_table_privilege('AUXILIAR','public.log_sistema','SELECT');` y consultas a `information_schema.role_table_grants`. Las contraseñas SQL iniciales deben reemplazarse en despliegues reales.
+El rol `ADMINISTRADOR` tiene privilegios completos sobre el esquema público. `AUXILIAR` tiene lectura directa y solicita por la aplicación cualquier alta, edición o baja; la API deniega escrituras en nombre del auxiliar hasta que ADMINISTRADOR apruebe la solicitud. Para revisar permisos en `psql`: `\dp`, `SELECT has_table_privilege('AUXILIAR','public.log_sistema','SELECT');` y consultas a `information_schema.role_table_grants`. Las contraseñas SQL iniciales deben reemplazarse en despliegues reales.
 
-La cuenta de servicio `inventario_app` posee los objetos operables para atender la API sin conectarse como superusuario. `AUXILIAR` puede leer y modificar inventario, pero solo leer la bitácora; el trigger usa una función `SECURITY DEFINER` para insertar registros de auditoría. Las reglas HBA están en `database/inventario.conf`: conexión local de inicialización y SCRAM en conexiones TCP. El puerto de PostgreSQL no se publica al host en Compose.
+La cuenta de servicio `inventario_app` posee los objetos operables para atender la API sin conectarse como superusuario. AUXILIAR puede leer inventario desde la app, pero solo conserva permisos directos de lectura en PostgreSQL; el trigger usa una función `SECURITY DEFINER` para insertar registros de auditoría. Las reglas HBA están en `database/inventario.conf`: conexión local de inicialización y SCRAM en conexiones TCP. El puerto de PostgreSQL no se publica al host en Compose.
 
 `ADMINISTRADOR` es miembro de `inventario_app`, rol propietario de las relaciones restauradas, por lo que puede ejecutar operaciones propietarias en una sesión SQL (`SET ROLE inventario_app`). Los privilegios por defecto de objetos nuevos quedan preparados para ADMINISTRADOR y AUXILIAR.
 

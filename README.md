@@ -31,6 +31,8 @@ Accesos de demostración local (cámbialos antes de exponer el servicio): `admin
 
 La API valida y limita las tablas y columnas que acepta para consultas; no expone SQL arbitrario. PostgreSQL no publica su puerto al host y `database/inventario.conf` exige SCRAM para conexiones TCP. El servicio web usa una cuenta DB separada, no la cuenta bootstrap de PostgreSQL. Los respaldos se generan con `pg_dump` dentro del contenedor y se transmiten para descarga. Los eventos de cambios se entregan por Server-Sent Events.
 
+El rol AUXILIAR conserva consultas y búsquedas, pero sus altas, modificaciones y bajas quedan en la bandeja **Aprobaciones**. El administrador revisa el solicitante y los valores anterior/propuesto; al aprobar, el servidor comprueba que el registro no haya cambiado y aplica la operación de forma transaccional. Los permisos directos de escritura del rol SQL `AUXILIAR` también quedan revocados.
+
 ## Configuración
 
 Copia `.env.example` a `.env` y cambia `JWT_SECRET`, contraseñas y credenciales antes de usar datos reales. `docker compose down` conserva datos. Para reiniciar por completo la base local usa `docker compose down -v` (elimina el volumen local). El dump se restaura solo cuando el volumen está vacío.
